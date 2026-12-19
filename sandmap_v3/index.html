@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sand Archive</title>
+  <meta name="description" content="An interactive catalogue and world map of a personal sand collection." />
+  <meta name="theme-color" content="#eef0ec" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c9a15a'/%3E%3Cpath d='M4 22c4-6 7-6 10-2s7 3 14-6v14H4z' fill='%2313242c'/%3E%3C/svg%3E" />
+
+  <script>
+    /* Apply the saved theme before first paint to avoid a flash */
+    (function () {
+      try {
+        var t = localStorage.getItem("sandarchive.theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
+</head>
+<body data-view="explore">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="#/explore" id="brand-home" aria-label="Sand Archive, home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><path d="M4 22c4-6 7-6 10-2s7 3 14-6v14H4z"/></svg>
+      <span class="brand-text">
+        <span class="brand-name">Sand Archive</span>
+        <span class="brand-sub" id="header-subtitle">Loading collection…</span>
+      </span>
+    </a>
+
+    <nav class="tabs" aria-label="Primary">
+      <a href="#/explore" data-view="explore">Explore</a>
+      <a href="#/countries" data-view="countries">Countries</a>
+      <a href="#/catalogue" data-view="catalogue">Catalogue</a>
+      <a href="#/stats" data-view="stats">Statistics</a>
+    </nav>
+
+    <div class="top-actions">
+      <label class="lang" title="Language">
+        <span data-icon="globe"></span>
+        <select id="lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="de">DE</option>
+        </select>
+      </label>
+      <button class="icon-btn" id="btn-random" title="Show a random sample (R)" aria-label="Show a random sample"></button>
+      <label class="icon-btn" id="btn-upload" title="Preview a local .xlsx or .csv file" tabindex="0">
+        <span data-icon="upload"></span>
+        <input type="file" id="file-input" accept=".xlsx,.xls,.csv" hidden />
+      </label>
+      <button class="icon-btn" id="btn-theme" title="Toggle light / dark" aria-label="Toggle light or dark theme"></button>
+    </div>
+  </header>
+
+  <div id="status-bar" class="status-bar" hidden></div>
+
+  <main id="main">
+    <!-- ============ EXPLORE ============ -->
+    <section id="view-explore" class="view explore" data-pane="map" aria-label="Explore">
+      <aside class="side" id="side">
+        <div class="side-head">
+          <label class="search">
+            <span data-icon="search"></span>
+            <input type="search" data-f="q" id="q-explore" placeholder="Search ID, place, country or note" autocomplete="off" spellcheck="false" aria-label="Search samples" />
+            <kbd>/</kbd>
+          </label>
+          <div class="chips" id="chips" role="group" aria-label="Filter by continent"></div>
+          <div class="row2">
+            <select data-f="country" aria-label="Country"></select>
+            <select data-f="status" aria-label="Show samples"></select>
+          </div>
+        </div>
+        <div class="side-meta">
+          <span id="result-meta" aria-live="polite"></span>
+          <span class="grow"></span>
+          <button class="link" id="clear-filters" hidden>Clear filters</button>
+          <select id="sort-explore" aria-label="Sort list">
+            <option value="id">Sort: ID</option>
+            <option value="name">Sort: Name</option>
+            <option value="country">Sort: Country</option>
+          </select>
+        </div>
+        <ol class="list" id="list" aria-label="Samples"></ol>
+      </aside>
+
+      <div class="mapwrap">
+        <div id="map" role="application" aria-label="World map of sand samples"></div>
+
+        <div class="map-tools" role="group" aria-label="Map options">
+          <div class="seg" id="basemap-seg">
+            <button data-base="clean" aria-pressed="true">Map</button>
+            <button data-base="terrain" aria-pressed="false">Terrain</button>
+          </div>
+          <button class="icon-btn solid" id="btn-fit" title="Fit map to results" aria-label="Fit map to results"></button>
+        </div>
+
+        <div class="map-legend" id="legend" aria-hidden="true"></div>
+        <div class="map-empty" id="map-empty" hidden>
+          <strong>Nothing to show on the map</strong>
+          <span>No samples in this selection have usable coordinates.</span>
+        </div>
+
+        <aside class="drawer" id="drawer" aria-label="Sample details" hidden></aside>
+      </div>
+
+      <div class="panetoggle" role="group" aria-label="Switch between map and list">
+        <button data-pane="map" aria-pressed="true">Map</button>
+        <button data-pane="list" aria-pressed="false">List</button>
+      </div>
+    </section>
+
+    <!-- ============ COUNTRIES ============ -->
+    <section id="view-countries" class="view page" hidden aria-label="Countries">
+      <div class="container">
+        <div class="page-head">
+          <div>
+            <h1>Countries</h1>
+            <p class="lede" id="countries-lede"></p>
+          </div>
+          <div class="toolbar">
+            <label class="search compact">
+              <span data-icon="search"></span>
+              <input type="search" id="cv-q" placeholder="Find a country" autocomplete="off" aria-label="Find a country" />
+            </label>
+            <select id="cv-continent" aria-label="Continent"></select>
+            <select id="cv-sort" aria-label="Sort countries">
+              <option value="az">Sort: A–Z</option>
+              <option value="count">Sort: Most samples</option>
+              <option value="continent">Sort: Continent</option>
+            </select>
+          </div>
+        </div>
+        <div class="letters" id="letters" role="group" aria-label="Jump to initial letter"></div>
+        <div class="country-grid" id="country-grid"></div>
+      </div>
+    </section>
+
+    <!-- ============ CATALOGUE ============ -->
+    <section id="view-catalogue" class="view page" hidden aria-label="Catalogue">
+      <div class="container">
+        <div class="page-head">
+          <div>
+            <h1>Catalogue</h1>
+            <p class="lede" id="cat-lede"></p>
+          </div>
+          <div class="toolbar">
+            <button class="btn" id="export-csv"><span data-icon="download"></span>CSV</button>
+            <button class="btn" id="export-geojson"><span data-icon="download"></span>GeoJSON</button>
+          </div>
+        </div>
+
+        <div class="filterbar">
+          <label class="search">
+            <span data-icon="search"></span>
+            <input type="search" data-f="q" id="q-cat" placeholder="Search ID, place, country or note" autocomplete="off" spellcheck="false" aria-label="Search catalogue" />
+            <kbd>/</kbd>
+          </label>
+          <select id="cat-continent" aria-label="Continent"></select>
+          <select data-f="country" aria-label="Country"></select>
+          <select data-f="status" aria-label="Show samples"></select>
+          <button class="link" id="clear-filters-cat" hidden>Clear filters</button>
+        </div>
+
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="data-table" id="cat-table">
+              <thead>
+                <tr>
+                  <th data-col="id" scope="col">ID</th>
+                  <th data-col="name" scope="col">Place</th>
+                  <th data-col="country" scope="col">Country</th>
+                  <th data-col="continent" scope="col">Continent</th>
+                  <th data-col="lat" scope="col" class="num">Latitude</th>
+                  <th data-col="lng" scope="col" class="num">Longitude</th>
+                  <th scope="col">Note</th>
+                  <th scope="col" class="act"><span class="sr">Show on map</span></th>
+                </tr>
+              </thead>
+              <tbody id="cat-body"></tbody>
+            </table>
+          </div>
+          <div class="pager" id="pager"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STATISTICS ============ -->
+    <section id="view-stats" class="view page" hidden aria-label="Statistics">
+      <div class="container">
+        <div class="page-head">
+          <div>
+            <h1>Statistics</h1>
+            <p class="lede">What the collection looks like when you step back from it.</p>
+          </div>
+        </div>
+
+        <div class="ledger" id="ledger"></div>
+
+        <div class="card coverage" id="coverage"></div>
+
+        <div class="stats-grid">
+          <div class="card">
+            <h2>Samples by continent</h2>
+            <div class="chart-box short"><canvas id="ch-continent"></canvas></div>
+          </div>
+          <div class="card">
+            <h2>Countries per continent</h2>
+            <div class="chart-box short"><canvas id="ch-cont-countries"></canvas></div>
+          </div>
+
+          <div class="card wide">
+            <div class="card-head">
+              <h2>Samples by country</h2>
+              <div class="seg" id="country-chart-seg">
+                <button data-mode="top" aria-pressed="true">Top 15</button>
+                <button data-mode="count" aria-pressed="false">All, by count</button>
+                <button data-mode="alpha" aria-pressed="false">All, A–Z</button>
+              </div>
+            </div>
+            <div class="chart-box" id="ch-countries-box"><canvas id="ch-countries"></canvas></div>
+          </div>
+
+          <div class="card">
+            <h2>Latitude, in 10° bands</h2>
+            <div class="chart-box"><canvas id="ch-lat"></canvas></div>
+          </div>
+          <div class="card">
+            <h2>Longitude, in 10° bands</h2>
+            <div class="chart-box"><canvas id="ch-lng"></canvas></div>
+          </div>
+
+          <div class="card">
+            <h2>Edges of the collection</h2>
+            <ul class="edges" id="edges"></ul>
+          </div>
+          <div class="card">
+            <h2>Data quality</h2>
+            <ul class="quality" id="quality"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span id="footer-source">Data read from <code>data/sands.xlsx</code></span>
+      <span>Map data © OpenStreetMap contributors, OpenTopoMap · Flags by flagcdn</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="js/i18n.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
+</body>
+</html>
