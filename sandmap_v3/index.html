@@ -24,7 +24,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/style.css?v=7" />
 </head>
 <body data-view="explore">
   <a class="skip" href="#main">Skip to content</a>
@@ -43,6 +43,9 @@
       <a href="#/countries" data-view="countries">Countries</a>
       <a href="#/catalogue" data-view="catalogue">Catalogue</a>
       <a href="#/stats" data-view="stats">Statistics</a>
+      <a href="#/distance" data-view="distance">Distance</a>
+      <a href="#/review" data-view="review">Review</a>
+      <a href="#/labels" data-view="labels">Labels</a>
     </nav>
 
     <div class="top-actions">
@@ -165,10 +168,10 @@
             <input type="search" data-f="q" id="q-cat" placeholder="Search ID, place, country or note" autocomplete="off" spellcheck="false" aria-label="Search catalogue" />
             <kbd>/</kbd>
           </label>
-          <select id="cat-continent" aria-label="Continent"></select>
+          <select id="cat-continent" class="cont-sel" aria-label="Continent"></select>
           <select data-f="country" aria-label="Country"></select>
           <select data-f="status" aria-label="Show samples"></select>
-          <button class="link" id="clear-filters-cat" hidden>Clear filters</button>
+          <button class="link clear-filters-btn" id="clear-filters-cat" hidden>Clear filters</button>
         </div>
 
         <div class="table-card">
@@ -250,6 +253,50 @@
         </div>
       </div>
     </section>
+
+    <!-- ============ DISTANCE ============ -->
+    <section id="view-distance" class="view page" hidden aria-label="Distance">
+      <div class="container">
+        <div class="page-head"><div>
+          <h1>Distance</h1>
+          <p class="lede">Enter where you live to see which sands are closest to home, which travelled furthest, and more.</p>
+        </div></div>
+        <div id="distance-root"></div>
+      </div>
+    </section>
+
+    <!-- ============ REVIEW ============ -->
+    <section id="view-review" class="view page" hidden aria-label="Review">
+      <div class="container wide">
+        <div class="page-head"><div>
+          <h1>Review</h1>
+          <p class="lede">Work through suspicious or incomplete rows. Fix them here, then export a corrected spreadsheet.</p>
+        </div></div>
+        <div id="review-root"></div>
+      </div>
+    </section>
+
+    <!-- ============ LABELS ============ -->
+    <section id="view-labels" class="view page" hidden aria-label="Labels">
+      <div class="container wide">
+        <div class="page-head"><div>
+          <h1>Labels</h1>
+          <p class="lede">Print labels for your jars, each with a QR code that opens the sample on this site.</p>
+        </div></div>
+        <div class="filterbar">
+          <label class="search">
+            <span data-icon="search"></span>
+            <input type="search" data-f="q" id="q-labels" placeholder="Search ID, place, country or note" autocomplete="off" spellcheck="false" aria-label="Search samples" />
+            <kbd>/</kbd>
+          </label>
+          <select class="cont-sel" aria-label="Continent"></select>
+          <select data-f="country" aria-label="Country"></select>
+          <select data-f="status" aria-label="Show samples"></select>
+          <button class="link clear-filters-btn" hidden>Clear filters</button>
+        </div>
+        <div id="labels-root"></div>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -259,13 +306,19 @@
     </div>
   </footer>
 
+  <div id="print-sheet" aria-hidden="true"></div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="js/i18n.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="js/i18n.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
+  <script src="js/distance.js?v=7"></script>
+  <script src="js/review.js?v=7"></script>
+  <script src="js/labels.js?v=7"></script>
 </body>
 </html>

@@ -104,6 +104,12 @@ const ICONS = {
   pinoff: '<path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2"/><path d="M3 3l18 18"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   alert: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4M12 17.5v.01"/>',
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  printer: '<path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.5 9.5 6a15 15 0 0 1-3 3.3M6.6 7.6A15 15 0 0 0 2.5 12C3.5 13.5 7 18 12 18c1.4 0 2.7-.3 3.9-.8"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>'
 };
 
@@ -269,10 +275,14 @@ function haversine(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+/** Distances respect the km / miles switch on the Distance page */
 function fmtKm(km) {
-  if (km < 1) return t("under 1 km");
-  if (km < 10) return `${km.toLocaleString(LOCALE(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
-  return `${fmt(Math.round(km))} km`;
+  const mi = S.unit === "mi";
+  const v = mi ? km * 0.621371 : km;
+  if (v < 1) return t(mi ? "under 1 mi" : "under 1 km");
+  const unit = mi ? "mi" : "km";
+  if (v < 10) return `${v.toLocaleString(LOCALE(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${unit}`;
+  return `${fmt(Math.round(v))} ${unit}`;
 }
 
 const sandName = (s) => (s.unnamed ? t("Unnamed location") : s.name);
@@ -288,7 +298,18 @@ const idCompare = (a, b) => {
    State
    ========================================================================== */
 
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("sandarchive." + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem("sandarchive." + k, JSON.stringify(v)); } catch (_) {} },
+  del(k) { try { localStorage.removeItem("sandarchive." + k); } catch (_) {} }
+};
+
 const S = {
+  corrections: store.get("corrections", {}),   // review fixes, keyed by sample key
+  useCorrections: store.get("useCorrections", true),
+  home: store.get("home", null),               // { lat, lng, label }
+  unit: store.get("unit", "km"),
+  rawRows: [], rowKeys: [], wb: null, sheetName: "", isLocal: false,
   all: [], mapped: [], byKey: new Map(),
   countries: new Map(), continents: new Map(),
   sorted: { id: [], name: [], country: [] },
@@ -342,8 +363,10 @@ function ingest(buffer, name, { local = false } = {}) {
     const wb = isCsv
       ? XLSX.read(new TextDecoder("utf-8").decode(buffer), { type: "string" })
       : XLSX.read(buffer, { type: "array" });
-    const sheet = wb.Sheets["Sheet1"] || wb.Sheets[wb.SheetNames[0]];
+    S.sheetName = wb.Sheets["Sheet1"] ? "Sheet1" : wb.SheetNames[0];
+    const sheet = wb.Sheets[S.sheetName];
     rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    S.wb = wb;
     S.iso = parseIsoSheet(wb);
   } catch (err) {
     console.error(err);
@@ -351,6 +374,8 @@ function ingest(buffer, name, { local = false } = {}) {
     return;
   }
 
+  S.rawRows = rows;
+  S.isLocal = local; // corrections belong to the published data, not to a local preview file
   buildDataset(rows, S.iso);
   S.filters = { q: "", continents: new Set(), country: "", status: "all" };
   S.selectedKey = null;
@@ -428,6 +453,7 @@ function alpha3ForCountry(country, iso) {
 }
 
 function buildDataset(rows, iso) {
+  S.rowKeys = [];
   const sands = [];
   const usedKeys = new Set();
 
@@ -451,6 +477,15 @@ function buildDataset(rows, iso) {
       const m = name.match(/^([A-Za-zÄÖÜäöü]{1,5}\s?\d+)\b/);
       if (m) id = m[1];
     }
+    id = id.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
+
+    let key = id || `row-${i + 1}`;
+    if (usedKeys.has(key)) { let n = 2; while (usedKeys.has(`${key}~${n}`)) n++; key = `${key}~${n}`; }
+    usedKeys.add(key);
+    S.rowKeys[i] = key;
+    const corr = (S.useCorrections && !S.isLocal && S.corrections[key]) || null;
+    if (corr && corr.hidden) return; // hidden on purpose from the Review page
+
     // Names frequently repeat the ID as a prefix; drop it from the display name
     if (id && name.toLowerCase().startsWith(id.toLowerCase())) {
       const rest = name.slice(id.length).replace(/^[\s,:–—-]+/, "").trim();
@@ -468,16 +503,18 @@ function buildDataset(rows, iso) {
       lat = lng = null;
     }
 
-    const country = COUNTRY_FIXES[norm(rawCountry)] || rawCountry || UNASSIGNED;
-    const continent = rawCont || UNASSIGNED;
+    const orig = { lat: rawLat, lng: rawLng, country: rawCountry, continent: rawCont, latN: lat, lngN: lng };
+    if (corr && corr.lat !== undefined && corr.lat !== null && corr.lng !== undefined && corr.lng !== null) {
+      lat = Number(corr.lat); lng = Number(corr.lng); badCoords = false;
+    }
+    const country = (corr && corr.country) || COUNTRY_FIXES[norm(rawCountry)] || rawCountry || UNASSIGNED;
+    const continent = (corr && corr.continent) || rawCont || UNASSIGNED;
     const noSand = /fehlt/i.test(notes) || /fehlt\s+sand/i.test(name);
 
-    let key = id || `row-${i + 1}`;
-    if (usedKeys.has(key)) { let n = 2; while (usedKeys.has(`${key}~${n}`)) n++; key = `${key}~${n}`; }
-    usedKeys.add(key);
-
     sands.push({
-      key, id, origId: id, name, unnamed, country, continent, notes, lat, lng,
+      key, id, origId: id, name, unnamed, country, continent, notes, lat, lng, rowIndex: i, orig,
+      corrected: !!(corr && (corr.lat != null || corr.country || corr.continent)),
+      dismissed: !!(corr && corr.dismissed),
       hasCoords: lat !== null,
       badCoords,
       unassigned: country === UNASSIGNED,
@@ -562,9 +599,13 @@ function buildDataset(rows, iso) {
   detectOutliers();
 
   // Pre-sorted lists
+  S.sorted.distance = [...sands];
+  S.byId = new Map();
+  for (const x of sands) if (x.id && !S.byId.has(x.id.toLowerCase())) S.byId.set(x.id.toLowerCase(), x);
   S.sorted.id = [...sands].sort(idCompare);
   S.sorted.name = [...sands].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || idCompare(a, b));
   sortCountryList();
+  Home.updateDistances();
 
   // Counts for filter menus
   S.counts = {};
@@ -579,7 +620,7 @@ function issueText(i) {
     case "noCoords": return t("No coordinates yet");
     case "noCountry": return t("No country set yet");
     case "missing": return t("Marked as missing sand");
-    case "outlier": return t("Far from the other samples in {country}; the nearest is {km} km away", { country: countryLabel(i.country), km: fmt(i.km) });
+    case "outlier": return t("Far from the other samples in {country}; the nearest is {dist} away", { country: countryLabel(i.country), dist: fmtKm(i.km) });
     default: return "";
   }
 }
@@ -683,6 +724,7 @@ function onFiltersChanged({ fit = true } = {}) {
   renderResultMeta();
   updateMarkers();
   if (S.view === "catalogue") renderCatalogue();
+  if (S.view === "labels") Labels.update();
   if (fit) fitToResults();
   syncHash();
 }
@@ -709,9 +751,9 @@ function populateFilterMenus() {
   $$('select[data-f="status"]').forEach((sel) => (sel.innerHTML = statusOpts));
 
   const contList = orderedContinents();
-  const catCont = $("#cat-continent");
-  catCont.innerHTML = `<option value="">${esc(t("All continents"))}</option>` +
+  const contOpts = `<option value="">${esc(t("All continents"))}</option>` +
     contList.map((c) => `<option value="${esc(c.name)}">${esc(contLabel(c.name))} (${fmt(c.count)})</option>`).join("");
+  $$(".cont-sel").forEach((sel) => (sel.innerHTML = contOpts));
 
   const cvCont = $("#cv-continent");
   cvCont.innerHTML = `<option value="">${esc(t("All continents"))}</option>` +
@@ -745,18 +787,19 @@ function syncFilterUI() {
   });
   $$(".chip").forEach((b) => b.setAttribute("aria-pressed", String(f.continents.has(b.dataset.cont))));
 
-  const cc = $("#cat-continent");
-  $$("option[data-multi]", cc).forEach((o) => o.remove());
-  if (f.continents.size > 1) {
-    const o = document.createElement("option");
-    o.value = "__multi"; o.textContent = t("{n} continents", { n: f.continents.size }); o.dataset.multi = "1";
-    cc.appendChild(o); cc.value = "__multi";
-  } else cc.value = f.continents.size === 1 ? [...f.continents][0] : "";
+  $$(".cont-sel").forEach((cc) => {
+    $$("option[data-multi]", cc).forEach((o) => o.remove());
+    if (f.continents.size > 1) {
+      const o = document.createElement("option");
+      o.value = "__multi"; o.textContent = t("{n} continents", { n: f.continents.size }); o.dataset.multi = "1";
+      cc.appendChild(o); cc.value = "__multi";
+    } else cc.value = f.continents.size === 1 ? [...f.continents][0] : "";
+  });
 
   $("#sort-explore").value = S.sort;
   const active = filtersActive();
   $("#clear-filters").hidden = !active;
-  $("#clear-filters-cat").hidden = !active;
+  $$(".clear-filters-btn").forEach((b) => (b.hidden = !active));
 }
 
 function renderResultMeta() {
@@ -849,6 +892,7 @@ function ensureMap() {
   S.map.on("click", () => { if (S.selectedKey) closeDrawer(); });
   setBasemap();
   updateMarkers();
+  Home.refreshMap();
 }
 
 function labelZoomButtons() {
@@ -918,6 +962,7 @@ function placeSelection(s) {
   if (!S.map) return;
   if (S.selMarker) { S.map.removeLayer(S.selMarker); S.selMarker = null; }
   if (S.suggestMarker) { S.map.removeLayer(S.suggestMarker); S.suggestMarker = null; }
+  Home.drawLine(s);
   if (!s || !s.hasCoords) return;
   S.selMarker = L.marker([s.lat, s.lng], {
     icon: L.divIcon({ className: "", html: `<div class="sel-pin" style="--c:${contPin(s.continent)}"></div>`, iconSize: [28, 28], iconAnchor: [14, 14] }),
@@ -1018,6 +1063,7 @@ function showDrawer(s) {
         </div>
       </div>
       ${coords}
+      ${Home.drawerHtml(s)}
       <div class="d-actions">${actions}<button class="btn" data-act="copy-link">${icon("link")}${esc(t("Copy link"))}</button></div>
       ${s.notes ? `<section class="d-sec"><h3>${esc(t("Note"))}</h3><p class="d-note">${esc(s.notes)}</p></section>` : ""}
       ${issuesHtml}
@@ -1249,11 +1295,11 @@ function bindCatalogue() {
     renderCatalogue();
     $(".table-card").scrollIntoView({ block: "start" });
   });
-  $("#cat-continent").addEventListener("change", (e) => {
+  $$(".cont-sel").forEach((sel) => sel.addEventListener("change", (e) => {
     S.filters.continents = e.target.value && e.target.value !== "__multi" ? new Set([e.target.value]) : (e.target.value === "__multi" ? S.filters.continents : new Set());
     onFiltersChanged({ fit: false });
-  });
-  $("#clear-filters-cat").addEventListener("click", clearFilters);
+  }));
+  $$(".clear-filters-btn").forEach((b) => b.addEventListener("click", clearFilters));
 
   $("#export-csv").addEventListener("click", () => {
     const esc2 = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
@@ -1520,7 +1566,7 @@ function bindStats() {
    Routing (hash based, so links are shareable on GitHub Pages)
    ========================================================================== */
 
-const VIEWS = ["explore", "countries", "catalogue", "stats"];
+const VIEWS = ["explore", "countries", "catalogue", "stats", "distance", "review", "labels"];
 
 function stateToHash() {
   const p = new URLSearchParams();
@@ -1546,7 +1592,8 @@ function hashToState() {
     status: Object.keys(STATUS_LABELS).includes(p.get("status")) ? p.get("status") : "all"
   };
   const sand = p.get("sand");
-  S.selectedKey = sand && S.byKey.has(sand) ? sand : null;
+  const found = sand ? (S.byKey.get(sand) || S.byId.get(sand.toLowerCase())) : null;
+  S.selectedKey = found ? found.key : null;
 }
 
 function syncHash(push = false) {
@@ -1570,6 +1617,8 @@ function applyView() {
   document.body.dataset.view = v;
   $$(".view").forEach((el) => (el.hidden = el.id !== `view-${v}`));
   $$(".tabs a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  const bar = $(".tabs"), act = $(".tabs a[aria-current]");
+  if (bar && act && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: act.offsetLeft - (bar.clientWidth - act.offsetWidth) / 2, behavior: "smooth" });
   if (!S.loaded) return;
 
   if (v === "explore") {
@@ -1584,6 +1633,9 @@ function applyView() {
   if (v === "countries") renderCountries();
   if (v === "catalogue") renderCatalogue();
   if (v === "stats") renderStats();
+  if (v === "distance") Home.renderPage();
+  if (v === "review") Review.render();
+  if (v === "labels") Labels.render();
   if (v !== "explore") window.scrollTo(0, 0);
 }
 
@@ -1608,6 +1660,22 @@ function applyAll() {
     $("#view-explore").dataset.drawer = "closed";
     placeSelection(null);
   }
+}
+
+/** Re-run the data build from the stored rows, e.g. after a correction, without losing the current view */
+function rebuildFromRaw() {
+  buildDataset(S.rawRows, S.iso);
+  renderHeaderSub();
+  populateFilterMenus();
+  applyFilters();
+  syncFilterUI();
+  renderList();
+  renderResultMeta();
+  updateMarkers();
+  const sel = S.byKey.get(S.selectedKey);
+  if (sel) { showDrawer(sel); placeSelection(sel); } else if (S.selectedKey) closeDrawer();
+  Home.updateSortOption();
+  Home.refreshMap();
 }
 
 function afterDataReady() {
@@ -1655,7 +1723,7 @@ function setTheme(t, persist = true) {
 /* Containers that JavaScript fills in itself; they are re-rendered through t() instead of being walked */
 const DYNAMIC = "#list, #drawer, #country-grid, #cat-body, #pager, #ledger, #coverage, #edges, #quality, #chips, #legend, #letters, " +
   "#footer-source, #header-subtitle, #countries-lede, #cat-lede, #result-meta, #status-bar, #toast, #map, " +
-  "select[data-f], #cat-continent, #cv-continent, #cat-table thead th[data-col]";
+  "select[data-f], .cont-sel, #cv-continent, #cat-table thead th[data-col], #distance-root, #review-root, #labels-root, #print-sheet";
 
 /** Translate the static HTML in place. Original English is remembered, so switching back is lossless. */
 function translateStatic() {
@@ -1715,6 +1783,10 @@ function refreshLanguage() {
   if (S.view === "countries") renderCountries();
   if (S.view === "catalogue") renderCatalogue();
   if (S.view === "stats") renderStats();
+  if (S.view === "distance") Home.renderPage();
+  if (S.view === "review") Review.render();
+  if (S.view === "labels") Labels.render();
+  Home.updateSortOption();
   const sel = S.byKey.get(S.selectedKey);
   if (sel) showDrawer(sel);
 }
@@ -1800,7 +1872,7 @@ function bindGlobal() {
       if (S.selectedKey) closeDrawer();
     } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.key === "/") {
-        const el = S.view === "catalogue" ? $("#q-cat") : S.view === "explore" ? $("#q-explore") : S.view === "countries" ? $("#cv-q") : null;
+        const el = S.view === "catalogue" ? $("#q-cat") : S.view === "explore" ? $("#q-explore") : S.view === "countries" ? $("#cv-q") : S.view === "labels" ? $("#q-labels") : S.view === "review" ? $("#rv-q") : S.view === "distance" ? $("#home-q") : null;
         if (el) { e.preventDefault(); if (isMobile() && S.view === "explore") setPane("list"); el.focus(); el.select(); }
       } else if (e.key === "r" || e.key === "R") randomSand();
     }
@@ -1819,6 +1891,9 @@ document.addEventListener("DOMContentLoaded", () => {
   bindCountries();
   bindCatalogue();
   bindStats();
+  Home.bind();
+  Review.bind();
+  Labels.bind();
 
   // Show the right view right away; data fills in when it arrives
   const first = location.hash.replace(/^#\/?/, "").split("?")[0];
