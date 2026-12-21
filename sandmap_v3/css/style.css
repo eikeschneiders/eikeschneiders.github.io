@@ -659,9 +659,10 @@ body[data-view="explore"] .footer { display: none; }
 .lb { box-sizing: border-box; overflow: hidden; padding: 1.8mm 2mm; display: flex; gap: 1.6mm; align-items: stretch; background: #fff; color: #111; font-family: var(--sans); }
 .lb.g { outline: 0.2mm dashed #8a8a8a; outline-offset: -0.2mm; }
 .lb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.8mm; justify-content: flex-start; }
-.lb-id { font-weight: 700; line-height: 1.05; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.lb-name { line-height: 1.15; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 3); }
-.lb-meta { line-height: 1.25; color: #333; margin-top: auto; }
+.lb-head { line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 3); }
+.lb-id { font-weight: 700; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.lb-name { font-weight: 400; }
+.lb-meta { line-height: 1.25; color: #333; }
 .lb-co { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .lb-note { margin-top: 0.4mm; font-style: italic; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .lb-qr { flex: none; width: var(--qr); height: var(--qr); align-self: center; }

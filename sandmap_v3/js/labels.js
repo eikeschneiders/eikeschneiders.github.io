@@ -70,7 +70,7 @@ const Labels = {
     if (!s) return `<div class="lb" style="${dim}"></div>`;
     const sc = st.scale / 100;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const idPt = clamp(g.h * 0.42, 9, 24) * sc, namePt = clamp(g.h * 0.24, 6.5, 12) * sc, smallPt = clamp(g.h * 0.17, 5.5, 9) * sc;
+    const headPt = clamp(g.h * 0.27, 7, 15) * sc, smallPt = clamp(g.h * 0.17, 5.5, 9) * sc;
     const qrMm = st.qr ? Math.min(g.h * 0.62, g.w * 0.34) : 0;
     const lines = g.h < 28 ? 2 : g.h < 45 ? 3 : 5;
     const link = `${Labels.baseUrl()}#/explore?sand=${encodeURIComponent(s.key)}`;
@@ -79,11 +79,10 @@ const Labels = {
     const coords = st.coords && s.hasCoords ? `${Labels.coord(s.lat, "N", "S")}  ${Labels.coord(s.lng, "E", "W")}` : "";
     return `<div class="lb${st.guides ? " g" : ""}" style="${dim}--qr:${qrMm}mm;--lines:${lines}">
       <div class="lb-text">
-        <div class="lb-id" style="font-size:${idPt.toFixed(1)}pt">${esc(s.id || "–")}</div>
-        ${st.place ? `<div class="lb-name" style="font-size:${namePt.toFixed(1)}pt">${esc(sandName(s))}</div>` : ""}
+        <div class="lb-head" style="font-size:${headPt.toFixed(1)}pt"><b class="lb-id">${esc(s.id || "–")}</b>${st.place ? ` <span class="lb-name">${esc(sandName(s))}</span>` : ""}</div>
         <div class="lb-meta" style="font-size:${smallPt.toFixed(1)}pt">
-          ${where ? `<div>${esc(where)}</div>` : ""}
           ${coords ? `<div class="lb-co">${esc(coords)}</div>` : ""}
+          ${where ? `<div>${esc(where)}</div>` : ""}
           ${st.note && s.notes ? `<div class="lb-note">${esc(s.notes)}</div>` : ""}
         </div>
       </div>
