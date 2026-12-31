@@ -28,3 +28,9 @@ IDs are displayed as `<ISO Alpha-3> <number>` (e.g. `BR 5` is shown as `BRA 5`).
 - **Labels**: prints jar labels (Avery L7160 / L7163 / L7651 / 5160 / 5163 or a custom grid) with a QR code that opens the sample.
   Use the browser's print dialog (choose 100% / actual size; "Save as PDF" works too). Set the QR address to your published site.
   QR codes link by the original spreadsheet ID and also work with the Alpha-3 ID.
+
+## Data handling notes (display only; the data file is never changed)
+- Continent spellings are merged ("ozeania", "Oceania", "Ozeanien" are all Oceania).
+- Northern Mariana Islands ("nördliche marianen") are shown under the United States (US flag, counted and filtered as US).
+  Their ID uses the territory's own Alpha-3 code (MNP 1) so it can't clash with USA numbering. See `COUNTRY_MERGE` in `js/app.js`.
+- Country names that only differ in case or accents are tidied ("american Samoa" → "American Samoa").

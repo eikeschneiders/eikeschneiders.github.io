@@ -441,6 +441,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .coverage .missing span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px 4px 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 0.82rem; color: var(--ink-2); background: var(--surface-2); }
 
 .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.stats-grid > *, .hero-grid > *, .card { min-width: 0; }
+.view, main { min-width: 0; }
 .stats-grid .wide { grid-column: 1 / -1; }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
 .card-head h2 { margin: 0; }
@@ -475,7 +477,7 @@ body[data-view="explore"] .footer { display: none; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1040px) {
-  .stats-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: minmax(0, 1fr); }
   .filterbar { grid-template-columns: 1fr 1fr; }
   .filterbar .search { grid-column: 1 / -1; }
   .tabs a { padding: 0 10px; }
@@ -679,8 +681,8 @@ body[data-view="explore"] .footer { display: none; }
 }
 
 @media (max-width: 1040px) {
-  .hero-grid { grid-template-columns: 1fr; }
-  .rv-grid, .lb-layout { grid-template-columns: 1fr; }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); }
+  .rv-grid, .lb-layout { grid-template-columns: minmax(0, 1fr); }
   .rv-side, .lb-controls { position: static; max-height: none; }
   .rv-list { max-height: 320px; }
 }
@@ -697,3 +699,56 @@ body[data-view="explore"] .footer { display: none; }
 .antipode { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: -4px 0 16px; padding: 12px 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-m); color: var(--ink-2); font-size: 0.9rem; }
 .antipode .ic { color: var(--ink-3); }
 #view-distance .ledger { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* ==========================================================================
+   Statistics and Distance on phones
+   ========================================================================== */
+@media (max-width: 860px) {
+  .page-head { margin-bottom: 16px; }
+  .card { padding: 16px; border-radius: 10px; }
+  .card h2 { font-size: 1.25rem; margin-bottom: 10px; }
+  .stats-grid { gap: 12px; }
+
+  /* number tiles: two across instead of one long stack */
+  .ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
+  #view-distance .ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ledger > div { padding: 14px 16px; border-left: 0 !important; border-top: 1px solid var(--line) !important; }
+  .ledger > div:nth-child(-n + 2) { border-top: 0 !important; }
+  .ledger > div:nth-child(even) { border-left: 1px solid var(--line) !important; }
+  .ledger .v { font-size: 2rem; }
+  .ledger .l { font-size: 0.88rem; margin-top: 6px; }
+  .ledger .s { font-size: 0.78rem; }
+
+  .coverage { margin-bottom: 12px; }
+  .coverage .cov-num strong { font-size: 1.5rem; }
+
+  .card-head { gap: 10px; }
+  .card-head .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .card-head .seg::-webkit-scrollbar { display: none; }
+  .seg button { padding: 0 10px; font-size: 0.8rem; }
+
+  .chart-box { height: 280px; }
+  .chart-box.short { height: 300px; }
+
+  .edges .edge { gap: 10px; }
+  .edges .dir { width: 82px; font-size: 0.8rem; }
+  .quality li { gap: 10px; align-items: flex-start; }
+  .quality .qn { font-size: 1.35rem; min-width: 2.4ch; padding-top: 2px; }
+  .quality .pill-btn { margin-top: 2px; }
+
+  /* Distance */
+  .dist-top { justify-content: flex-end; margin-bottom: 10px; }
+  .home-card { padding: 14px; margin-bottom: 14px; }
+  .hero-grid { gap: 12px; margin-bottom: 12px; }
+  .hero-card { padding: 16px; }
+  .hc-dist { font-size: 2.3rem; }
+  .antipode { margin-bottom: 12px; padding: 12px; }
+  .home-now .link { margin-left: 0; }
+  .mini-list button { gap: 10px; }
+  .rank button { gap: 10px; }
+  .rk-dist { min-width: 0; font-size: 0.9rem; }
+}
+
+/* Single-column list grids must be allowed to shrink, otherwise one long (nowrap) place name widens the whole page */
+.edges, .quality, .mini-list, .rank { grid-template-columns: minmax(0, 1fr); }
+.edges li, .quality li, .mini-list li, .rank li { min-width: 0; }

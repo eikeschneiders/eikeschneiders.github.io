@@ -312,7 +312,7 @@ const Home = {
       options: {
         responsive: true, maintainAspectRatio: false, layout: { padding: { top: 16 } },
         plugins: { legend: { display: false }, tooltip: { callbacks: { title: (it) => `${it[0].label} ${unit}`, label: (c) => t("{n} samples", { n: fmt(c.parsed.y) }) } } },
-        scales: { x: { grid: { display: false }, ticks: { maxRotation: 60, autoSkip: true, maxTicksLimit: 12 }, title: { display: true, text: unit } }, y: { beginAtZero: true, ticks: { precision: 0 }, grace: "6%" } }
+        scales: { x: { grid: { display: false }, ticks: { maxRotation: 60, autoSkip: true, maxTicksLimit: isMobile() ? 6 : 12 }, title: { display: true, text: unit } }, y: { beginAtZero: true, ticks: { precision: 0 }, grace: "6%" } }
       },
       plugins: [valueLabels]
     });

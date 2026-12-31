@@ -50,11 +50,30 @@ const ISO_ALIASES = {
   "east timor": "tl", "russia": "ru", "macedonia": "mk", "north macedonia": "mk", "south korea": "kr",
   "north korea": "kp", "laos": "la", "syria": "sy", "iran": "ir", "bolivia": "bo", "venezuela": "ve",
   "tanzania": "tz", "moldova": "md", "brunei": "bn", "micronesia": "fm", "vatican city": "va",
-  "saint martin": "mf", "st martin": "mf", "sint maarten": "sx", "reunion": "re", "la reunion": "re"
+  "saint martin": "mf", "st martin": "mf", "sint maarten": "sx", "sint marteen": "sx", "sint marten": "sx",
+  "svalbard": "sj", "svalbart": "sj", "svalbard and jan mayen": "sj", "spitzbergen": "sj", "reunion": "re", "la reunion": "re"
 };
 
 /* Spelling fixes applied to the Country column */
 const COUNTRY_FIXES = { "beliz": "Belize" };
+
+/* Territories shown under their parent country (flag, counts, country filter). The ID still gets the territory's own
+   Alpha-3 code (e.g. MNP 1), so it can't clash with the parent's numbering. Keys are lower-case without accents. */
+const NORTHERN_MARIANAS = { country: "United States of America", idAs: "Northern Mariana Islands" };
+const COUNTRY_MERGE = {
+  "nordliche marianen": NORTHERN_MARIANAS,
+  "northern mariana islands": NORTHERN_MARIANAS,
+  "northern marianas": NORTHERN_MARIANAS
+};
+
+/** "american Samoa" → "American Samoa": use the standard spelling when the name only differs in case or accents */
+function tidyCountryName(raw) {
+  const iso = isoFor(raw), dn = regionNames("en");
+  if (iso && !iso.includes("-") && dn) {
+    try { const nm = dn.of(iso.toUpperCase()); if (nm && normName(nm) === normName(raw)) return nm; } catch (_) {}
+  }
+  return raw;
+}
 
 /* Olympic-ring colours per continent, as in the original map */
 const CONTINENTS = {
@@ -104,6 +123,7 @@ const ICONS = {
   pinoff: '<path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2"/><path d="M3 3l18 18"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   alert: '<path d="M12 4 2.5 20h19L12 4z"/><path d="M12 10v4M12 17.5v.01"/>',
+  mapi: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
   home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
   locate: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   printer: '<path d="M7 9V3h10v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
@@ -193,13 +213,16 @@ function downloadFile(filename, text, mime) {
 
 function contKey(name) {
   const c = norm(name);
-  if (c.includes("europ")) return "europe";
-  if (c.includes("americ")) return "america";
-  if (c.includes("asia")) return "asia";
-  if (c.includes("africa")) return "africa";
-  if (c.includes("oceania") || c.includes("australia")) return "oceania";
+  if (/europ/.test(c)) return "europe";
+  if (/americ|amerika/.test(c)) return "america";
+  if (/asia|asien/.test(c)) return "asia";
+  if (/africa|afrika/.test(c)) return "africa";
+  if (/oceania|ozeania|ozeanien|australi/.test(c)) return "oceania";
   return "other";
 }
+/** "ozeania", "Oceania" and "Ozeanien" are all the same continent: use one name for grouping */
+const CONT_CANON = { europe: "Europe", america: "America", asia: "Asia", africa: "Africa", oceania: "Oceania" };
+const canonicalContinent = (name) => { const k = contKey(name); return k === "other" ? name : CONT_CANON[k]; };
 function contLabelIn(name, lang) {
   const k = contKey(name);
   const en = k === "other" ? (name === UNASSIGNED ? CONTINENTS.other.label : name) : CONTINENTS[k].label;
@@ -507,12 +530,14 @@ function buildDataset(rows, iso) {
     if (corr && corr.lat !== undefined && corr.lat !== null && corr.lng !== undefined && corr.lng !== null) {
       lat = Number(corr.lat); lng = Number(corr.lng); badCoords = false;
     }
-    const country = (corr && corr.country) || COUNTRY_FIXES[norm(rawCountry)] || rawCountry || UNASSIGNED;
-    const continent = (corr && corr.continent) || rawCont || UNASSIGNED;
+    const merge = (!(corr && corr.country) && COUNTRY_MERGE[norm(rawCountry)]) || null;
+    const country = (corr && corr.country) || (merge && merge.country) || COUNTRY_FIXES[norm(rawCountry)] || (rawCountry ? tidyCountryName(rawCountry) : "") || UNASSIGNED;
+    const continent = canonicalContinent((corr && corr.continent) || rawCont || UNASSIGNED);
     const noSand = /fehlt/i.test(notes) || /fehlt\s+sand/i.test(name);
 
     sands.push({
       key, id, origId: id, name, unnamed, country, continent, notes, lat, lng, rowIndex: i, orig,
+      idCountry: merge ? merge.idAs : country, territory: !!merge,
       corrected: !!(corr && (corr.lat != null || corr.country || corr.continent)),
       dismissed: !!(corr && corr.dismissed),
       hasCoords: lat !== null,
@@ -544,7 +569,7 @@ function buildDataset(rows, iso) {
       if (!m) continue; // no ID, or no letters to convert
       const prefix = m[1].toUpperCase(), rest = m[2].trim();
       let a3 = null;
-      if (!s.unassigned) a3 = alpha3ForCountry(s.country, iso);
+      if (!s.unassigned) a3 = alpha3ForCountry(s.idCountry || s.country, iso);
       else {
         a3 = ID_PREFIX_FALLBACKS[prefix] || null;
         if (!a3 && prefixCountry(prefix)) a3 = alpha3ForCountry(prefixCountry(prefix), iso);
@@ -649,6 +674,7 @@ function detectOutliers() {
     const pts = c.sands.filter((s) => s.hasCoords);
     if (pts.length < 3) continue;
     for (const s of pts) {
+      if (s.territory) continue; // overseas territories are expected to be far from the rest
       let nn = Infinity;
       for (const o of pts) if (o !== s) { const d = haversine(s, o); if (d < nn) nn = d; }
       if (nn > OUTLIER_KM) {
@@ -671,11 +697,28 @@ function suggestFix(s) {
     [-lng, lat, "swapFlip"],
     [lng, -lat, "swapFlip"]
   ].filter(([a, b]) => Math.abs(a) <= 90 && Math.abs(b) <= 180);
+
+  const nearest = (a, b) => {
+    let best = null;
+    for (const o of S.mapped) {
+      if (o === s) continue;
+      const d = haversine({ lat: a, lng: b }, o);
+      if (!best || d < best.d) best = { o, d };
+    }
+    return best;
+  };
+  // Is the sample's current position consistent with where it says it is? If another continent's samples are
+  // nearest (or nothing is anywhere close), a coordinate typo is plausible. If it sits among its own continent's
+  // samples, it is more likely just a remote place (e.g. one Amazon sample for Brazil) and we don't second-guess it.
+  const here = nearest(lat, lng);
+  const isolated = !here || here.d > 2500 || here.o.continent !== s.continent;
+
   let best = null;
   for (const [a, b, why] of candidates) {
-    let nn = Infinity;
-    for (const o of S.mapped) if (o !== s) { const d = haversine({ lat: a, lng: b }, o); if (d < nn) nn = d; }
-    if (nn < 400 && (!best || nn < best.km)) best = { lat: a, lng: b, why, km: nn };
+    const nn = nearest(a, b);
+    if (!nn || nn.d >= 400) continue;
+    const plausible = nn.o.country === s.country || nn.o.continent === s.continent || isolated;
+    if (plausible && (!best || nn.d < best.km)) best = { lat: a, lng: b, why, km: nn.d };
   }
   return best;
 }
@@ -1136,13 +1179,23 @@ function renderCountries() {
   const { q, letter, continent, sort } = S.cv;
   const all = [...S.countries.values()].filter((c) => c.name !== UNASSIGNED);
   const max = Math.max(1, ...all.map((c) => c.sands.length));
-  const initial = (c) => norm(countryLabel(c.name)).charAt(0).toUpperCase();
+  const initial = (c) => {
+    const name = countryLabel(c.name).trim(), ch = name.charAt(0).toUpperCase();
+    return LANG === "de" && "ÄÖÜ".includes(ch) ? ch : norm(name).charAt(0).toUpperCase();
+  };
 
   // Letter strip
   const have = new Set(all.map(initial));
   let letters = `<button data-letter="ALL" aria-pressed="${letter === "ALL"}">${esc(t("All"))}</button>`;
+  const alphabet = [];
   for (let i = 65; i <= 90; i++) {
     const L = String.fromCharCode(i);
+    alphabet.push(L);
+    if (LANG === "de" && L === "A") alphabet.push("Ä");
+    if (LANG === "de" && L === "O") alphabet.push("Ö");
+    if (LANG === "de" && L === "U") alphabet.push("Ü");
+  }
+  for (const L of alphabet) {
     letters += `<button data-letter="${L}" aria-pressed="${letter === L}" ${have.has(L) ? "" : "disabled"}>${L}</button>`;
   }
   $("#letters").innerHTML = letters;
@@ -1421,7 +1474,7 @@ function renderContinentChart() {
     },
     options: {
       responsive: true, maintainAspectRatio: false, cutout: "62%",
-      plugins: { legend: { position: "right", labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } },
+      plugins: { legend: { position: isMobile() ? "bottom" : "right", labels: { usePointStyle: true, boxWidth: 8, padding: isMobile() ? 10 : 14 } } },
       onClick: (_, els) => {
         if (!els.length) return;
         const c = list[els[0].index];
@@ -1472,7 +1525,12 @@ function renderCountriesChart() {
       indexAxis: "y", responsive: true, maintainAspectRatio: false,
       layout: { padding: { right: 36 } },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => t("{n} samples", { n: fmt(ctx.parsed.x) }) } } },
-      scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { autoSkip: false } } },
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: isMobile() ? 5 : 11 } },
+        y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: isMobile() ? 10 : 12 },
+          // long names would eat the width of a phone screen; the tooltip still shows the full name
+          callback(v) { const l = this.getLabelForValue(v); return isMobile() && l.length > 15 ? l.slice(0, 14) + "…" : l; } } }
+      },
       onClick: (_, els) => { if (els.length) showCountryOnMap(list[els[0].index].name); },
       onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; }
     },
@@ -1503,7 +1561,7 @@ function renderBandChart(axis) {
       responsive: true, maintainAspectRatio: false,
       layout: { padding: { top: 16 } },
       plugins: { legend: { display: false }, tooltip: { callbacks: { title: (items) => { const b = bands[items[0].dataIndex]; return t("{a} to {b}", { a: lab(b.from), b: lab(b.to) }); }, label: (c) => t("{n} samples", { n: fmt(c.parsed.y) }) } } },
-      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }, y: { beginAtZero: true, ticks: { precision: 0 }, grace: "6%" } }
+      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: isMobile() ? 6 : 10 } }, y: { beginAtZero: true, ticks: { precision: 0 }, grace: "6%" } }
     },
     plugins: [valueLabels]
   });
