@@ -752,3 +752,93 @@ body[data-view="explore"] .footer { display: none; }
 /* Single-column list grids must be allowed to shrink, otherwise one long (nowrap) place name widens the whole page */
 .edges, .quality, .mini-list, .rank { grid-template-columns: minmax(0, 1fr); }
 .edges li, .quality li, .mini-list li, .rank li { min-width: 0; }
+
+/* ==========================================================================
+   Map tools · compare · tour · sand of the day · share image
+   ========================================================================== */
+
+.tool-stack { position: absolute; z-index: 600; left: 10px; top: 86px; display: grid; gap: 6px; }
+.tool { width: 34px; height: 34px; display: grid; place-items: center; background: var(--surface); color: var(--ink-2); border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: var(--shadow); padding: 0; }
+.tool:hover { background: var(--surface-2); color: var(--ink); }
+.tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tool .ic { width: 18px; height: 18px; }
+
+.heat-legend { display: none; position: absolute; left: 12px; bottom: 28px; z-index: 600; align-items: center; gap: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--line-strong); border-radius: var(--r-m); box-shadow: var(--shadow); font-size: 0.78rem; color: var(--ink-2); }
+.heat-legend i { width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #f5e6bd, #ebc26a, #e08a3c, #c4452a, #7b1d28); }
+.explore[data-heat] .heat-legend { display: flex; }
+.explore[data-heat] .map-legend, .explore[data-tool] .map-legend, .explore[data-tool] .heat-legend { display: none; }
+
+.map-panel { position: absolute; z-index: 700; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-l); box-shadow: var(--shadow-lg); padding: 14px 16px; animation: drawer-in 0.2s ease-out; }
+.mp-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.mp-head strong { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.mp-head .ic { color: var(--ink-3); }
+.mp-head .icon-btn { width: 32px; height: 32px; }
+.mp-hint { color: var(--ink-2); font-size: 0.9rem; margin: 4px 0 10px; }
+.mp-field { display: grid; gap: 5px; font-size: 0.84rem; color: var(--ink-2); font-weight: 500; margin-bottom: 10px; }
+.mp-field select { width: 100%; }
+.mp-count { font-size: 0.95rem; }
+.mp-count strong { font-family: var(--serif); font-weight: 400; font-size: 2rem; margin-right: 4px; }
+.mp-list { margin: 8px 0; }
+.mp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mp-actions .btn { height: 34px; font-size: 0.84rem; }
+
+#radius-panel { left: 56px; top: 12px; width: 320px; max-height: calc(100% - 24px); overflow-y: auto; }
+#compare-panel { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(660px, calc(100% - 130px)); max-height: calc(100% - 90px); overflow-y: auto; animation-name: panel-up; }
+#tour-card { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(500px, calc(100% - 130px)); animation-name: panel-up; }
+@keyframes panel-up { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.rad-pin { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5), 0 3px 8px rgba(0, 0, 0, 0.4); cursor: grab; }
+.explore[data-tool="radius"] .leaflet-grab { cursor: crosshair; }
+
+.cmp-pin { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.85rem; border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.5), 0 3px 10px rgba(0, 0, 0, 0.4); }
+.cmp-dist { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 12px; border-radius: var(--r-m); background: var(--accent-soft); margin-bottom: 12px; font-size: 0.92rem; }
+.cmp-dist.off { background: var(--surface-2); color: var(--ink-2); }
+.cmp-big { font-family: var(--serif); font-size: 2rem; line-height: 1; color: var(--ink); }
+.cmp-chip { padding: 2px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-strong); font-size: 0.78rem; font-weight: 500; }
+.cmp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cmp-col { padding: 12px; border: 1px solid var(--line); border-radius: var(--r-m); display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cmp-col.empty { border-style: dashed; color: var(--ink-3); font-size: 0.88rem; align-content: center; justify-items: start; min-height: 120px; }
+.cmp-top { display: flex; align-items: center; gap: 8px; }
+.cmp-letter { width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.78rem; }
+.cmp-col h3 { font-family: var(--serif); font-weight: 400; font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
+.cmp-col dl { display: grid; gap: 6px; }
+.cmp-col dl > div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; font-size: 0.86rem; }
+.cmp-col dt { color: var(--ink-3); }
+.cmp-col dd { margin: 0; display: flex; align-items: center; gap: 7px; min-width: 0; font-variant-numeric: tabular-nums; }
+.cmp-note { display: block !important; overflow-wrap: anywhere; color: var(--ink-2); }
+.cmp-col .link { justify-self: start; }
+
+.tc-step { font-size: 0.82rem; color: var(--ink-3); font-weight: 600; }
+.tc-title { font-family: var(--serif); font-weight: 400; font-size: 1.7rem; line-height: 1.1; }
+.tc-text { color: var(--ink-2); font-size: 0.92rem; margin: 4px 0 10px; }
+.tc-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tc-who strong { font-weight: 600; overflow-wrap: anywhere; }
+.tc-where { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--ink-2); font-size: 0.9rem; }
+.tc-dots { display: flex; gap: 6px; margin: 12px 0; }
+.tc-dots button { width: 22px; height: 6px; border-radius: 3px; border: 0; padding: 0; background: var(--line-strong); }
+.tc-dots button.on { background: var(--accent); width: 34px; }
+.tc-ctrl { display: flex; align-items: center; gap: 8px; }
+.tc-ctrl .btn { height: 36px; }
+
+.d-ribbon { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin: -4px 0 0; border-radius: var(--r-m); background: var(--sand-soft); color: var(--sand-ink); font-size: 0.86rem; }
+.d-ribbon .ic { width: 16px; height: 16px; }
+
+.share-dialog { border: 0; padding: 18px; border-radius: var(--r-l); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); width: min(520px, 94vw); max-height: 94vh; overflow: auto; }
+.share-dialog[open] { display: grid; gap: 12px; }
+.share-dialog::backdrop { background: rgba(8, 16, 20, 0.6); }
+.sd-head { display: flex; align-items: center; justify-content: space-between; }
+.share-dialog canvas { width: 100%; height: auto; border-radius: var(--r-m); display: block; background: #10222b; }
+.sd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 860px) {
+  .tool-stack { top: 84px; left: 10px; }
+  /* bottom sheets; !important because the desktop panel rules above are more specific */
+  .map-panel { left: 8px !important; right: 8px; bottom: 8px !important; top: auto !important; width: auto !important; transform: none !important; max-height: 52% !important; overflow-y: auto; animation-name: sheet-in; }
+  .explore[data-tool] .panetoggle { display: none; }
+  .cmp-grid { gap: 8px; }
+  .cmp-col { padding: 10px; }
+  .cmp-col dl > div { grid-template-columns: 1fr; gap: 0; }
+  .cmp-col h3 { font-size: 1.1rem; }
+  .heat-legend { bottom: 78px; }
+  .tc-title { font-size: 1.4rem; }
+}

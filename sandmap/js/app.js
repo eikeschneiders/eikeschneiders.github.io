@@ -130,6 +130,16 @@ const ICONS = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.5 9.5 6a15 15 0 0 1-3 3.3M6.6 7.6A15 15 0 0 0 2.5 12C3.5 13.5 7 18 12 18c1.4 0 2.7-.3 3.9-.8"/>',
+  flame: '<path d="M12 3c.6 3.6 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.2 1.1-3.6 2.2-4.6.2 1.6.9 2.4 1.9 2.6C11.4 8.6 10.8 6 12 3z"/>',
+  radius: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2"/><path d="M12 12l6-5"/>',
+  compare: '<rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  skipL: '<path d="M6 5v14"/><path d="M19 5l-9 7 9 7z"/>',
+  skipR: '<path d="M18 5v14"/><path d="M5 5l9 7-9 7z"/>',
+  sparkle: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
+  swap: '<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
+  share: '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v8h14v-8"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3.2 3 3.2 15 0 18M12 3c-3.2 3-3.2 15 0 18"/>'
 };
 
@@ -932,10 +942,11 @@ function ensureMap() {
     }
   });
   S.map.addLayer(S.cluster);
-  S.map.on("click", () => { if (S.selectedKey) closeDrawer(); });
+  S.map.on("click", (e) => { if (Tools.onMapClick(e)) return; if (S.selectedKey) closeDrawer(); });
   setBasemap();
   updateMarkers();
   Home.refreshMap();
+  Tools.onMapReady();
 }
 
 function labelZoomButtons() {
@@ -976,6 +987,7 @@ function updateMarkers() {
   S.cluster.clearLayers();
   S.cluster.addLayers(layers);
   $("#map-empty").hidden = layers.length > 0;
+  Tools.refreshHeat();
 }
 
 function drawerOffset() {
@@ -1047,6 +1059,7 @@ function bindMapControls() {
 function selectSand(key, { fly = true } = {}) {
   const s = S.byKey.get(key);
   if (!s) return;
+  if (Tools.interceptSelect(key)) return;
   S.selectedKey = key;
   const changed = S.view !== "explore";
   if (changed) { S.view = "explore"; applyView(); }
@@ -1094,6 +1107,7 @@ function showDrawer(s) {
 
   d.innerHTML = `
     <div class="d-scroll">
+      ${Tools.ribbon(s)}
       <div class="d-top">
         <span class="tag big${s.id ? "" : " empty"}">${esc(s.id || t("no ID"))}</span>
         <button class="icon-btn" data-act="close" aria-label="${esc(t("Close details"))}">${icon("close")}</button>
@@ -1107,7 +1121,7 @@ function showDrawer(s) {
       </div>
       ${coords}
       ${Home.drawerHtml(s)}
-      <div class="d-actions">${actions}<button class="btn" data-act="copy-link">${icon("link")}${esc(t("Copy link"))}</button></div>
+      <div class="d-actions">${actions}<button class="btn" data-act="copy-link">${icon("link")}${esc(t("Copy link"))}</button><button class="btn" data-act="compare">${icon("compare")}${esc(t("Compare"))}</button></div>
       ${s.notes ? `<section class="d-sec"><h3>${esc(t("Note"))}</h3><p class="d-note">${esc(s.notes)}</p></section>` : ""}
       ${issuesHtml}
       ${fixHtml}
@@ -1150,6 +1164,7 @@ function bindDrawer() {
       else if (act.dataset.act === "copy-coords" && s) copyText(`${s.lat}, ${s.lng}`, t("Coordinates copied"));
       else if (act.dataset.act === "copy-fix" && s && s.suggest) copyText(`${s.suggest.lat}, ${s.suggest.lng}`, t("Suggested coordinates copied"));
       else if (act.dataset.act === "show-fix" && s && s.suggest) showSuggestion(s);
+      else if (act.dataset.act === "compare" && s) Tools.compareFromDrawer(s.key);
       else if (act.dataset.act === "copy-link" && s) copyText(location.href.split("#")[0] + `#/explore?sand=${encodeURIComponent(s.key)}`, t("Link copied"));
       return;
     }
@@ -1675,6 +1690,7 @@ function applyView() {
   document.body.dataset.view = v;
   $$(".view").forEach((el) => (el.hidden = el.id !== `view-${v}`));
   $$(".tabs a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (v !== "explore" && Tools.mode) Tools.setMode(null);
   const bar = $(".tabs"), act = $(".tabs a[aria-current]");
   if (bar && act && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: act.offsetLeft - (bar.clientWidth - act.offsetWidth) / 2, behavior: "smooth" });
   if (!S.loaded) return;
@@ -1734,6 +1750,7 @@ function rebuildFromRaw() {
   if (sel) { showDrawer(sel); placeSelection(sel); } else if (S.selectedKey) closeDrawer();
   Home.updateSortOption();
   Home.refreshMap();
+  Tools.onDataChanged();
 }
 
 function afterDataReady() {
@@ -1744,6 +1761,7 @@ function afterDataReady() {
   applyAll();
   const sel = S.byKey.get(S.selectedKey);
   if (sel && sel.hasCoords) setTimeout(() => flyToSand(sel), 400);
+  Tools.maybeDaily();
 }
 
 function setLoadingFailed() {
@@ -1781,7 +1799,7 @@ function setTheme(t, persist = true) {
 /* Containers that JavaScript fills in itself; they are re-rendered through t() instead of being walked */
 const DYNAMIC = "#list, #drawer, #country-grid, #cat-body, #pager, #ledger, #coverage, #edges, #quality, #chips, #legend, #letters, " +
   "#footer-source, #header-subtitle, #countries-lede, #cat-lede, #result-meta, #status-bar, #toast, #map, " +
-  "select[data-f], .cont-sel, #cv-continent, #cat-table thead th[data-col], #distance-root, #review-root, #labels-root, #print-sheet";
+  "select[data-f], .cont-sel, #cv-continent, #cat-table thead th[data-col], #distance-root, #review-root, #labels-root, #print-sheet, #radius-panel, #compare-panel, #tour-card, #share-dialog";
 
 /** Translate the static HTML in place. Original English is remembered, so switching back is lossless. */
 function translateStatic() {
@@ -1845,6 +1863,7 @@ function refreshLanguage() {
   if (S.view === "review") Review.render();
   if (S.view === "labels") Labels.render();
   Home.updateSortOption();
+  Tools.refreshLanguage();
   const sel = S.byKey.get(S.selectedKey);
   if (sel) showDrawer(sel);
 }
@@ -1927,6 +1946,7 @@ function bindGlobal() {
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
     if (e.key === "Escape") {
       if (typing) { document.activeElement.blur(); return; }
+      if (Tools.onEscape()) return;
       if (S.selectedKey) closeDrawer();
     } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.key === "/") {
@@ -1952,6 +1972,7 @@ document.addEventListener("DOMContentLoaded", () => {
   Home.bind();
   Review.bind();
   Labels.bind();
+  Tools.bind();
 
   // Show the right view right away; data fills in when it arrives
   const first = location.hash.replace(/^#\/?/, "").split("?")[0];

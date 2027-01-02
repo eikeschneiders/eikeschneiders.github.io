@@ -34,3 +34,20 @@ IDs are displayed as `<ISO Alpha-3> <number>` (e.g. `BR 5` is shown as `BRA 5`).
 - Northern Mariana Islands ("nördliche marianen") are shown under the United States (US flag, counted and filtered as US).
   Their ID uses the territory's own Alpha-3 code (MNP 1) so it can't clash with USA numbering. See `COUNTRY_MERGE` in `js/app.js`.
 - Country names that only differ in case or accents are tidied ("american Samoa" → "American Samoa").
+
+## Map tools (Explore)
+The button column on the left of the map:
+- **Density**: heat-map of where the collection is concentrated (replaces the pins while on; respects your filters).
+- **Radius search**: click the map, pick a radius, see the sands inside the circle (drag the centre pin to move it).
+- **Compare**: pick two sands on the map or in the list; shows both side by side with the distance between them.
+  Also reachable from the "Compare" button in a sand's detail panel.
+- **Take a tour**: the map flies through oldest ID (first entry in the spreadsheet), northernmost, easternmost, southernmost,
+  westernmost, the loneliest sand and, if a home is set, closest and farthest from home.
+- **Sand of the day**: the site opens on a featured sand that changes every day (every sand comes up once before any repeats).
+  Not used when arriving via a link or with filters.
+
+## Share image (Distance page)
+After entering an address, "Create share image" makes a 1080 × 1350 picture (closest / farthest sand, map of dots, totals).
+It can be downloaded, shared (on devices that support it), or copied. The address is never drawn on it; the city is optional.
+
+Libraries loaded from CDNs: Leaflet, markercluster, leaflet.heat, Chart.js, SheetJS, qrcode-generator.

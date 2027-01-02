@@ -24,7 +24,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
 </head>
 <body data-view="explore">
   <a class="skip" href="#main">Skip to content</a>
@@ -107,7 +107,12 @@
           <button class="icon-btn solid" id="btn-fit" title="Fit map to results" aria-label="Fit map to results"></button>
         </div>
 
+        <div class="tool-stack" id="tool-stack" role="toolbar" aria-label="Map tools" aria-orientation="vertical"></div>
         <div class="map-legend" id="legend" aria-hidden="true"></div>
+        <div class="heat-legend" id="heat-legend" aria-hidden="true"><span>Fewer sands</span><i></i><span>More sands</span></div>
+        <aside class="map-panel" id="radius-panel" aria-label="Radius search" hidden></aside>
+        <aside class="map-panel" id="compare-panel" aria-label="Compare two sands" hidden></aside>
+        <aside class="map-panel" id="tour-card" aria-label="Tour" hidden></aside>
         <div class="map-empty" id="map-empty" hidden>
           <strong>Nothing to show on the map</strong>
           <span>No samples in this selection have usable coordinates.</span>
@@ -313,12 +318,14 @@
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-  <script src="js/i18n.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
-  <script src="js/distance.js?v=10"></script>
-  <script src="js/review.js?v=10"></script>
-  <script src="js/labels.js?v=10"></script>
+  <script src="js/i18n.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
+  <script src="js/distance.js?v=11"></script>
+  <script src="js/review.js?v=11"></script>
+  <script src="js/labels.js?v=11"></script>
+  <script src="js/maptools.js?v=11"></script>
 </body>
 </html>

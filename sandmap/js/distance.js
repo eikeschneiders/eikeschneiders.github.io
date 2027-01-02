@@ -219,7 +219,7 @@ const Home = {
          <button class="link" id="home-forget">${esc(t("Forget my location"))}</button></div>` : "";
 
     const head = `
-      <div class="dist-top"><div class="grow"></div>${unitSeg}</div>
+      <div class="dist-top"><div class="grow"></div>${S.home && S.mapped.length ? `<button class="btn" id="share-open">${icon("share")}${esc(t("Create share image"))}</button>` : ""}${unitSeg}</div>
       <div class="card home-card">
         <form class="home-form" id="home-form" autocomplete="off">
           <label class="search">${icon("search")}
@@ -318,6 +318,174 @@ const Home = {
     });
   },
 
+
+  /* ---------- share image ---------- */
+
+  shareOpts: { city: false },
+
+  caption(R) {
+    return t("My closest sand is {a} from home; my farthest is {b} away.", { a: fmtKm(R.closest.d), b: fmtKm(R.farthest.d) }) +
+      " " + location.href.split("#")[0];
+  },
+
+  /** Draws the 1080 × 1350 picture. Only canvas drawing, no map tiles, so the image can be exported. */
+  async drawShare(canvas) {
+    const R = Home.compute();
+    const W = 1080, H = 1350;
+    canvas.width = W; canvas.height = H;
+    const x = canvas.getContext("2d");
+    try { await Promise.all([document.fonts.load('400 100px "Instrument Serif"'), document.fonts.load('600 30px "Instrument Sans"'), document.fonts.load('400 30px "Instrument Sans"')]); } catch (_) {}
+    const serif = '"Instrument Serif", Georgia, serif', sans = '"Instrument Sans", system-ui, sans-serif';
+    const INK = "#10222b", PAPER = "#f1ece0", MUTED = "#9bb0b6", SAND = "#e0b96c", TEAL = "#7fc8d4";
+
+    x.fillStyle = INK; x.fillRect(0, 0, W, H);
+
+    // brand
+    x.save(); x.translate(60, 56); x.scale(2, 2);
+    x.fillStyle = SAND; x.fill(new Path2D("M8 0h16a8 8 0 0 1 8 8v16a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8z"));
+    x.fillStyle = INK; x.fill(new Path2D("M4 22c4-6 7-6 10-2s7 3 14-6v14H4z"));
+    x.restore();
+    x.fillStyle = PAPER; x.font = `400 50px ${serif}`; x.textBaseline = "alphabetic";
+    x.fillText(t("Sand Archive"), 142, 106);
+
+    x.fillStyle = MUTED; x.font = `600 38px ${sans}`;
+    x.fillText(t("How far are the sands from me?"), 60, 206);
+    if (Home.shareOpts.city && S.home) {
+      x.fillStyle = SAND; x.font = `500 32px ${sans}`;
+      x.fillText(t("Measured from {city}", { city: S.home.label.split(",")[0].trim() }), 60, 252);
+    }
+
+    // world of dots
+    const mx = 60, my = 290, mw = 960, mh = 480;
+    x.save();
+    x.beginPath(); x.rect(mx, my, mw, mh); x.clip();
+    x.fillStyle = "rgba(255,255,255,0.045)"; x.fillRect(mx, my, mw, mh);
+    const px = (lng) => mx + ((((lng + 180) % 360) + 360) % 360) / 360 * mw;
+    const py = (lat) => my + ((90 - lat) / 180) * mh;
+    x.lineWidth = 1;
+    for (let g = -150; g <= 150; g += 30) { x.strokeStyle = "rgba(255,255,255,0.07)"; x.beginPath(); x.moveTo(px(g), my); x.lineTo(px(g), my + mh); x.stroke(); }
+    for (let g = -60; g <= 60; g += 30) { x.strokeStyle = g === 0 ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)"; x.beginPath(); x.moveTo(mx, py(g)); x.lineTo(mx + mw, py(g)); x.stroke(); }
+    x.fillStyle = "rgba(224,185,108,0.55)";
+    for (const sd of S.mapped) { x.beginPath(); x.arc(px(sd.lng), py(sd.lat), 2.6, 0, Math.PI * 2); x.fill(); }
+
+    const arc = (target, color) => {
+      const pts = greatCircle(S.home, target, 90);
+      x.strokeStyle = color; x.lineWidth = 4; x.lineCap = "round"; x.beginPath();
+      let prevX = null;
+      pts.forEach(([la, lo], i) => {
+        const X = px(lo), Y = py(la);
+        if (i === 0 || (prevX !== null && Math.abs(X - prevX) > mw / 2)) x.moveTo(X, Y); else x.lineTo(X, Y);
+        prevX = X;
+      });
+      x.stroke();
+      x.fillStyle = color; x.strokeStyle = INK; x.lineWidth = 4;
+      x.beginPath(); x.arc(px(target.lng), py(target.lat), 11, 0, Math.PI * 2); x.fill(); x.stroke();
+    };
+    arc(R.closest.s, TEAL);
+    arc(R.farthest.s, SAND);
+    x.fillStyle = "#fff"; x.strokeStyle = INK; x.lineWidth = 4;
+    x.beginPath(); x.arc(px(S.home.lng), py(S.home.lat), 14, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.fillStyle = INK; x.beginPath(); x.arc(px(S.home.lng), py(S.home.lat), 5, 0, Math.PI * 2); x.fill();
+    x.restore();
+
+    // two big numbers, shrunk together until both fit their column
+    const colW = 450;
+    const d1 = fmtKm(R.closest.d), d2 = fmtKm(R.farthest.d);
+    let size = 132;
+    do { x.font = `400 ${size}px ${serif}`; size -= 4; } while (size > 60 && (x.measureText(d1).width > colW || x.measureText(d2).width > colW));
+    size += 4;
+
+    const wrap = (text, maxW, maxLines) => {
+      const words = text.split(/\s+/), lines = []; let cur = "";
+      for (const w of words) {
+        const test = cur ? cur + " " + w : w;
+        if (x.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test;
+      }
+      if (cur) lines.push(cur);
+      if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/.{0,2}$/, "…"); }
+      return lines;
+    };
+    const block = (bx, label, dist, item, color) => {
+      const sd = item.s;
+      x.fillStyle = MUTED; x.font = `600 30px ${sans}`; x.fillText(label, bx, 846);
+      x.fillStyle = color; x.font = `400 ${size}px ${serif}`; x.fillText(dist, bx, 846 + size * 0.95);
+      let y = 846 + size * 0.95 + 58;
+      x.fillStyle = PAPER; x.font = `700 32px ${sans}`;
+      const idW = x.measureText((sd.id || "") + "  ").width;
+      x.fillText(sd.id || "", bx, y);
+      x.font = `400 32px ${sans}`;
+      const lines = wrap(sandName(sd), colW - idW, 2);
+      lines.forEach((ln, i) => { x.fillText(ln, bx + idW, y + i * 40); });
+      y += (lines.length - 1) * 40 + 44;
+      x.fillStyle = MUTED; x.font = `400 28px ${sans}`;
+      x.fillText(sandCountry(sd), bx, y);
+    };
+    block(60, t("Closest sand"), d1, R.closest, TEAL);
+    block(570, t("Farthest sand"), d2, R.farthest, SAND);
+
+    // footer
+    x.strokeStyle = "rgba(255,255,255,0.12)"; x.lineWidth = 2; x.beginPath(); x.moveTo(60, 1176); x.lineTo(W - 60, 1176); x.stroke();
+    const w3 = R.within[2];
+    x.fillStyle = PAPER; x.font = `500 30px ${sans}`;
+    x.fillText(t("{n} samples from {c} countries", { n: fmt(S.all.length), c: fmt([...S.countries.values()].filter((c) => c.name !== UNASSIGNED).length) }), 60, 1230);
+    x.fillStyle = MUTED; x.font = `400 28px ${sans}`;
+    x.fillText(`${fmt(w3.n)} ${t("sands within {r}", { r: `${fmt(w3.lim)} ${R.mi ? "mi" : "km"}` })}`, 60, 1274);
+    x.textAlign = "right";
+    x.fillText((location.host + location.pathname).replace(/\/index\.html$/, "").replace(/\/$/, "") || location.host, W - 60, 1274);
+    x.textAlign = "left";
+  },
+
+  async openShare() {
+    if (!S.home || !S.mapped.length) return;
+    let dlg = $("#share-dialog");
+    if (!dlg) {
+      dlg = document.createElement("dialog");
+      dlg.id = "share-dialog"; dlg.className = "share-dialog";
+      document.body.appendChild(dlg);
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener("click", (e) => Home.onShareClick(e));
+      dlg.addEventListener("change", (e) => { if (e.target.id === "share-city") { Home.shareOpts.city = e.target.checked; Home.drawShare($("#share-canvas")); } });
+    }
+    const canShareFiles = typeof navigator.canShare === "function" && typeof File === "function";
+    dlg.innerHTML = `
+      <div class="sd-head"><strong>${esc(t("Share your distances"))}</strong><button class="icon-btn" data-act="sd-close" aria-label="${esc(t("Close"))}">${icon("close")}</button></div>
+      <canvas id="share-canvas" aria-label="${esc(t("Preview of the share image"))}"></canvas>
+      <label class="check"><input type="checkbox" id="share-city" ${Home.shareOpts.city ? "checked" : ""} /><span>${esc(t("Show my city on the image"))}</span></label>
+      <p class="fine">${esc(t("Your address is never put on the image. Showing your city is optional."))}</p>
+      <div class="sd-actions">
+        <button class="btn primary" data-act="sd-download">${icon("download")}${esc(t("Download image"))}</button>
+        ${canShareFiles ? `<button class="btn" data-act="sd-share">${icon("share")}${esc(t("Share"))}</button>` : ""}
+        ${typeof ClipboardItem === "function" ? `<button class="btn" data-act="sd-copyimg">${icon("copy")}${esc(t("Copy image"))}</button>` : ""}
+        <button class="btn" data-act="sd-copytext">${icon("copy")}${esc(t("Copy caption"))}</button>
+      </div>`;
+    if (!dlg.open) dlg.showModal();
+    await Home.drawShare($("#share-canvas"));
+  },
+
+  async onShareClick(e) {
+    const a = e.target.closest("[data-act]");
+    if (!a) return;
+    const act = a.dataset.act, canvas = $("#share-canvas");
+    if (act === "sd-close") { $("#share-dialog").close(); return; }
+    if (act === "sd-copytext") { copyText(Home.caption(Home.compute()), t("Caption copied")); return; }
+    const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+    if (!blob) return;
+    if (act === "sd-download") {
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = "sand-distances.png"; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else if (act === "sd-share") {
+      const file = new File([blob], "sand-distances.png", { type: "image/png" });
+      try {
+        if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text: Home.caption(Home.compute()) });
+        else toast(t("Sharing isn’t supported here. Use Download instead."));
+      } catch (_) { /* cancelled */ }
+    } else if (act === "sd-copyimg") {
+      try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); toast(t("Image copied")); }
+      catch (_) { toast(t("Couldn’t copy the image. Use Download instead.")); }
+    }
+  },
+
   bind() {
     const root = $("#distance-root");
     root.addEventListener("submit", (e) => { if (e.target.id === "home-form") { e.preventDefault(); Home.search(); } });
@@ -333,6 +501,7 @@ const Home = {
       const cand = e.target.closest("[data-cand]");
       if (cand) { Home.pick(Number(cand.dataset.cand)); return; }
       if (e.target.closest("#home-geo")) { Home.locate(); return; }
+      if (e.target.closest("#share-open")) { Home.openShare(); return; }
       if (e.target.closest("#home-forget")) { Home.clearHome(); toast(t("Location forgotten")); return; }
       const tab = e.target.closest("[data-tab]");
       if (tab) {
